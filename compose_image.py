@@ -1,243 +1,264 @@
 #!/usr/bin/env python3
-"""Compose the news-image-20261128 final entry image (1024x1024 PNG).
-
-Winner template: masthead + UTC timeline + day-in-numbers + 13 cards +
-world map with numbered pins + compact briefs + DATE CHECK footer.
-"""
-from PIL import Image, ImageDraw, ImageFont
+"""Draw Saturday 28 Nov 2026 world news poster (1024x1024) with PIL."""
+import math
 import os
+from PIL import Image, ImageDraw, ImageFont
 
-W = H = 1024
-OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "entry.png")
+SIDE = 1024
+PAPER = (251, 248, 241)
+INK = (18, 18, 18)
+GRAY = (92, 92, 92)
+FD = "/usr/share/fonts/truetype/dejavu/"
+BOLD = "DejaVuSans-Bold.ttf"
+REG = "DejaVuSans.ttf"
+SERIFB = "DejaVuSerif-Bold.ttf"
 
-FB = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
-FR = "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"
-FBO = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
-FRO = "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"
 
-def f(path, size):
-    return ImageFont.truetype(path, size)
+def font(name, size):
+    return ImageFont.truetype(FD + name, size)
 
-# palette
-BG = (18, 22, 34)
-PANEL = (28, 34, 52)
-PANEL2 = (34, 42, 64)
-INK = (240, 243, 250)
-DIM = (170, 180, 205)
-ACC = (255, 196, 64)
-RED = (255, 92, 92)
-GRN = (88, 214, 141)
-BLU = (96, 165, 250)
-TAGC = {"OFFICIAL": (88, 214, 141), "CONFIRMED": (96, 165, 250), "REPORTED": (255, 196, 64)}
 
-img = Image.new("RGB", (W, H), BG)
-d = ImageDraw.Draw(img)
+canvas = Image.new("RGB", (SIDE, SIDE), PAPER)
+pen = ImageDraw.Draw(canvas)
 
-def wrap(text, font, maxw):
-    words, lines, cur = text.split(), [], ""
-    for w in words:
-        t = (cur + " " + w).strip()
-        if d.textlength(t, font=font) <= maxw:
-            cur = t
+PALETTE = {
+    "ASIA": (196, 108, 18),
+    "EUROPE": (28, 78, 158),
+    "MIDDLE EAST": (176, 32, 32),
+    "AMERICAS": (18, 128, 78),
+    "OCEANIA": (118, 58, 158),
+    "AFRICA": (150, 90, 20),
+    "GLOBAL": (58, 58, 58),
+}
+CHIP = {"OFFICIAL": (18, 128, 78), "CONFIRMED": (28, 78, 158), "REPORTED": (188, 128, 18)}
+
+
+def wrap_lines(text, fnt, max_w):
+    out, cur = [], ""
+    for word in text.split():
+        trial = (cur + " " + word).strip()
+        if pen.textlength(trial, font=fnt) <= max_w:
+            cur = trial
         else:
             if cur:
-                lines.append(cur)
-            cur = w
+                out.append(cur)
+            cur = word
     if cur:
-        lines.append(cur)
-    return lines
+        out.append(cur)
+    return out
 
-def fit(text, font, maxw):
-    while text and d.textlength(text, font=font) > maxw:
-        text = text[:-1]
-    return text
 
-# ---------- masthead ----------
-d.rectangle([0, 0, W, 86], fill=(10, 13, 24))
-d.rectangle([0, 86, W, 90], fill=ACC)
-d.text((18, 8), "THE WORLD IN ONE DAY", font=f(FB, 30), fill=ACC)
-d.text((18, 44), "Saturday 28 November 2026 - World News in One Image", font=f(FB, 21), fill=INK)
-d.text((W - 18, 12), "32 DATED STORIES", font=f(FB, 20), fill=INK, anchor="ra")
-d.text((W - 18, 38), "13 cards + 19 briefs - 9 regions - all Sat 28 Nov", font=f(FR, 13), fill=DIM, anchor="ra")
-d.text((W - 18, 58), "FINAL full-day edition", font=f(FB, 13), fill=GRN, anchor="ra")
+def put(x, y, s, fnt, fill=INK, anchor=None):
+    pen.text((x, y), s, font=fnt, fill=fill, anchor=anchor)
 
-# ---------- UTC timeline ----------
-y0 = 96
-d.rectangle([12, y0, W - 12, y0 + 52], fill=PANEL)
-d.text((20, y0 + 4), "THE DAY IN UTC  (approx. first-report times)", font=f(FB, 12), fill=ACC)
-d.line([30, y0 + 36, W - 30, y0 + 36], fill=DIM, width=2)
-ticks = [("00", 30), ("04", 0), ("08", 0), ("12", 0), ("16", 0), ("20", 0), ("24", W - 30)]
-for lab, _ in ticks:
-    x = 30 + (W - 60) * int(lab) / 24
-    d.line([x, y0 + 32, x, y0 + 40], fill=DIM, width=2)
-    d.text((x, y0 + 40), lab, font=f(FR, 10), fill=DIM, anchor="ma")
-events = [(1, "04:00"), (2, "05:30"), (6, "08:00"), (10, "08:40"), (4, "09:00"), (7, "10:00"),
-          (3, "12:00"), (12, "13:00"), (9, "14:00"), (5, "15:00"), (11, "16:00"), (13, "17:45"), (8, "19:00")]
-for n, t in events:
-    hh, mm = t.split(":")
-    x = 30 + (W - 60) * (int(hh) + int(mm) / 60) / 24
-    d.ellipse([x - 8, y0 + 18, x + 8, y0 + 34], fill=ACC, outline=BG, width=1)
-    d.text((x, y0 + 20), str(n), font=f(FB, 9), fill=(10, 13, 24), anchor="ma")
 
-# ---------- day in numbers ----------
-y1 = y0 + 58
-d.rectangle([12, y1, W - 12, y1 + 44], fill=PANEL2)
-d.text((20, y1 + 4), "THE DAY IN NUMBERS", font=f(FB, 12), fill=ACC)
-nums = [("$13.1B", "Black Friday online"), ("1,246", "drones claimed downed"),
-        ("10 + 110", "Kunar dead / hurt"), ("$91", "Brent crude / bbl"),
-        ("77,000", "UK net migration"), ("18-3", "Falklands tribunal")]
-xw = (W - 24) / len(nums)
-for i, (big, small) in enumerate(nums):
-    x = 12 + i * xw + xw / 2
-    d.text((x, y1 + 18), big, font=f(FB, 17), fill=INK, anchor="ma")
-    d.text((x, y1 + 38), small, font=f(FR, 9), fill=DIM, anchor="ma")
+# masthead
+pen.rectangle([0, 0, SIDE, 96], fill=INK)
+put(SIDE // 2, 10, "SATURDAY, 28 NOVEMBER 2026", font(SERIFB, 44), (255, 255, 255), "ma")
+put(SIDE // 2, 62, "32 VERIFIED STORIES FROM ONE SATURDAY  \u2022  EVERY TIME ZONE, ONE PAGE", font(BOLD, 15), (255, 205, 80), "ma")
 
-# ---------- cards ----------
-# n, big number, headline, detail, source, tag, region, utc, icon kind
+# UTC timeline
+ty = 100
+pen.rectangle([0, ty, SIDE, ty + 44], fill=(236, 231, 219))
+pen.line([0, ty + 44, SIDE, ty + 44], fill=INK, width=2)
+put(12, ty + 4, "SATURDAY IN UTC \u2192", font(BOLD, 12), GRAY)
+stops = [
+    ("05:30", "Kunar blast\n10am local"),
+    ("06:30", "Pirates board\nMarsa Virgo"),
+    ("12:11", "ITLOS 18-3\nHamburg"),
+    ("13:15", "Kamchatka\nM6.7 quake"),
+    ("evening", "Taipei count\nVictoria called"),
+    ("late", "Netanyahu\nrotation offer"),
+]
+tx = 120
+for when, label in stops:
+    pen.ellipse([tx, ty + 8, tx + 10, ty + 18], fill=(176, 32, 32))
+    put(tx + 14, ty + 3, when, font(BOLD, 11))
+    for i, ln in enumerate(label.split("\n")):
+        put(tx + 14, ty + 17 + i * 11, ln, font(REG, 9), GRAY)
+    tx += 150
+
+# day in numbers
+ny = 148
+pen.rectangle([0, ny, SIDE, ny + 58], fill=(255, 255, 255))
+pen.line([0, ny + 58, SIDE, ny + 58], fill=INK, width=2)
+figures = [
+    ("10 / 110", "Kunar dead /\ninjured"),
+    ("1,246", "drones Russia\nclaims downed"),
+    ("18-3", "ITLOS vote\nFalklands oil"),
+    ("M6.7", "Kamchatka\n188 km deep"),
+    ("7,297.49", "S&P 500\n+1.60% Fri"),
+    ("4-0", "Brentford at\nOld Trafford"),
+]
+nx = 14
+for big, lab in figures:
+    put(nx, ny + 4, big, font(BOLD, 22), (176, 32, 32))
+    for i, ln in enumerate(lab.split("\n")):
+        put(nx, ny + 30 + i * 11, ln, font(REG, 9), GRAY)
+    nx += 168
+    if nx < SIDE - 10:
+        pen.line([nx - 8, ny + 6, nx - 8, ny + 52], fill=(220, 215, 200), width=1)
+
 CARDS = [
- (1, "10 DEAD - 110 HURT", "Blast beside Afghan school in Kunar", "Mining-explosives depot blew up next to school in Asadabad; Taliban blame negligence.", "BBC / AP", "CONFIRMED", "AFGHANISTAN", "04:00 UTC", "boom"),
- (2, "1,246 DRONES", "Russia claims record drone shoot-down; 9 killed in Ukraine", "Moscow says 400+ headed for capital; 7 died at Nizhyn plant. Claim unverified.", "Reuters / CBS", "REPORTED", "UKRAINE-RUSSIA", "05:30 UTC", "drone"),
- (3, "~20 DEAD", "Myanmar airstrike hits wedding venue", "Witnesses: civilians incl. children killed in northeast; market also hit in west.", "Guardian / BBC", "REPORTED", "MYANMAR", "12:00 UTC", "boom"),
- (4, "1 MISSILE", "Saudi defences intercept Houthi missile aimed at Riyadh", "3rd weapon type in 72h; Houthis claim airport + Jazan refinery attacks.", "Reuters", "OFFICIAL", "SAUDI ARABIA", "09:00 UTC", "shield"),
- (5, "1 SHIP STOPPED", "US disables ship 'breaching Iran blockade'", "CENTCOM: Pacific Archer lost propulsion in Gulf of Oman after warnings.", "CENTCOM / Japan Times", "OFFICIAL", "GULF OF OMAN", "15:00 UTC", "ship"),
- (6, "22 CITIES VOTE", "Taiwan local elections: KMT holds Taipei", "DPP nearly doubles areas held; China sent 33 warplanes + 8 warships nearby.", "Japan Times / Guardian", "CONFIRMED", "TAIWAN", "08:00 UTC", "vote"),
- (7, "12 YEARS END", "Labor loses Victoria; Jess Wilson to be premier", "Coalition majority ends 12 years of Labor; premier lost own seat.", "Guardian / ABC", "CONFIRMED", "AUSTRALIA", "10:00 UTC", "vote"),
- (8, "VOTE SUNDAY", "Spain snap election: right leads final polls", "PP + Vox could win majority; campaigns closed Fri. Result is 29 Nov story.", "NPR / Guardian", "CONFIRMED", "SPAIN", "19:00 UTC", "vote"),
- (9, "$13.1 BILLION", "Black Friday online sales smash record", "US online +11.1% YoY (Adobe); S&P 500 +1.6% in short session.", "Adobe / Reuters", "CONFIRMED", "USA", "14:00 UTC", "chart"),
- (10, "224 VOLUNTEERS", "Uganda starts Africa's first mRNA Ebola trial", "Moderna Bundibugyo vaccine; no approved vaccine for this strain yet.", "Euronews / Africanews", "CONFIRMED", "UGANDA", "08:40 UTC", "cross"),
- (11, "123 DEATHS", "Kenya cult leader guilty of manslaughter", "Paul Mackenzie + 29 followers; already jailed 200y for 191 child murders.", "BBC / RFI", "CONFIRMED", "KENYA", "16:00 UTC", "gavel"),
- (12, "18 - 3 VOTE", "Tribunal rejects Argentina bid on Falklands oil", "ITLOS: no jurisdiction over sovereignty; Sea Lion drilling can proceed.", "BBC / CBS", "OFFICIAL", "FALKLANDS", "13:00 UTC", "gavel"),
- (13, "2 - 0", "Spain beat Britain to reach Davis Cup final", "Alcaraz 6-2 6-1 v Fery; Jodar 6-2 7-5 v Norrie. Final v Italy Sun.", "Reuters / AP", "CONFIRMED", "ITALY (SPORT)", "17:45 UTC", "trophy"),
+    (1, "ASIA", "OFFICIAL", "10 killed", "Mining explosives depot blasts beside Kunar school",
+     "10 dead, 110 hurt, mostly children, at Asadabad 10am. Taliban interior ministry blames negligence at mining depot.", "AP / Reuters"),
+    (2, "ASIA", "CONFIRMED", "~21 killed", "Myanmar jets bomb wedding preparations in Moe Bye",
+     "21 dead incl. 5 children, 40+ wounded at displaced couple's wedding venue. Second mass-casualty strike in 3 days.", "AFP"),
+    (3, "EUROPE", "REPORTED", "1,246", "Russia claims near-record drone kills; 9-10 dead in Ukraine",
+     "Moscow says 1,246 Ukrainian drones downed overnight. Kyiv: 141 of 162 Russian drones stopped; 7 died in Nizhyn.", "AP / Reuters"),
+    (4, "ASIA", "OFFICIAL", "53.8%", "Taiwan local vote: KMT holds Taipei, DPP gains ground",
+     "Chiang Wan-an beats Puma Shen 53.8% to 45.6%. DPP wins 9+ localities, retakes Taichung; 33 Chinese warplanes circled Friday.", "Reuters / AP"),
+    (5, "OCEANIA", "OFFICIAL", "49 / 88", "Victoria ejects Labor after 12 years in landslide",
+     "Coalition wins 49+ of 88 seats; Labor crashes from 54 toward worst result. Jess Wilson to be first elected female premier.", "Reuters / ABC"),
+    (6, "GLOBAL", "OFFICIAL", "18-3", "Sea tribunal rejects Argentina bid to halt Falklands oil",
+     "ITLOS in Hamburg refuses interim halt to Sea Lion field (1.7bn barrels). Drilling not before Mar 2027, UK assures.", "UN / Reuters"),
+    (7, "MIDDLE EAST", "CONFIRMED", "2nd", "Netanyahu offers to serve second behind Eisenkot",
+     "PM proposes unity rotation with rival first. Eisenkot, tasked to form govt by 6 Dec, invites talks Sunday.", "Reuters / CNN"),
+    (8, "AFRICA", "CONFIRMED", "123", "Kenya cult leader guilty over 123 more starvation deaths",
+     "Mombasa court convicts Paul Mackenzie + 29 incl. wife of manslaughter. Already serving 200 years for 191 murders.", "AP / BBC"),
+    (9, "AMERICAS", "CONFIRMED", "34 dead", "El Nino floods swamp Peru and Ecuador cities",
+     "Waist-high water in Piura after 12h rain; 2,000 families hit. Ecuador: 34 dead, 47,000 affected since August.", "Al Jazeera / AP"),
+    (10, "MIDDLE EAST", "OFFICIAL", "158", "US disables Pacific Archer in Iran blockade run",
+     "CENTCOM: precision strike on stern in Gulf of Oman, crew unharmed. 6 ships disabled, 158 redirected since July.", "CENTCOM / AP"),
+    (11, "GLOBAL", "CONFIRMED", "+2.31%", "Markets rebound: Nasdaq leads best week since Apr 2025",
+     "S&P 7,297.49 +1.60%, Nasdaq 24,129.5 +2.31%, Nikkei 58,711 +2.11%. Brent $90.84 -3.98%, gold $3,668.5 +3.75%.", "Market data"),
+    (12, "EUROPE", "CONFIRMED", "4-0", "Brentford rout Man Utd 4-0 in Pochettino home debut",
+     "Wilson brace, Ajer, Schade. First Brentford win at Old Trafford since 1937; United 19th, 1 win in 12.", "Reuters"),
+    (13, "ASIA", "OFFICIAL", "M6.7", "Deep M6.7 quake strikes Kamchatka, no tsunami threat",
+     "13:15 UTC, 62 km NNW of Yelizovo, 188 km deep. USGS green alert; PHIVOLCS: no tsunami threat.", "USGS / EMSC"),
 ]
 
-def icon(kind, cx, cy, s=16):
-    c = ACC
-    if kind == "boom":
-        d.ellipse([cx - s, cy - s, cx + s, cy + s], outline=c, width=3)
-        d.ellipse([cx - 4, cy - 4, cx + 4, cy + 4], fill=RED)
-        for dx, dy in [(-s, -s), (s, -s), (-s, s), (s, s), (0, -s - 4), (0, s + 4)]:
-            d.line([cx, cy, cx + dx, cy + dy], fill=c, width=2)
-    elif kind == "drone":
-        d.rectangle([cx - 6, cy - 6, cx + 6, cy + 6], outline=c, width=3)
-        for dx, dy in [(-14, -10), (14, -10), (-14, 10), (14, 10)]:
-            d.ellipse([cx + dx - 5, cy + dy - 5, cx + dx + 5, cy + dy + 5], outline=c, width=2)
-    elif kind == "shield":
-        d.polygon([(cx, cy - s), (cx + s, cy - s + 4), (cx + s, cy + 4), (cx, cy + s), (cx - s, cy + 4), (cx - s, cy - s + 4)], outline=c, width=3)
-    elif kind == "ship":
-        d.polygon([(cx - s, cy + 4), (cx + s, cy + 4), (cx + 8, cy + s), (cx - 8, cy + s)], outline=c, width=3)
-        d.line([cx, cy + 4, cx, cy - s], fill=c, width=3)
-        d.polygon([(cx, cy - s), (cx, cy), (cx + 10, cy)], fill=c)
-    elif kind == "vote":
-        d.rectangle([cx - s, cy - 4, cx + s, cy + s], outline=c, width=3)
-        d.polygon([(cx - 8, cy - s), (cx + 8, cy - s), (cx + 5, cy - 4), (cx - 5, cy - 4)], fill=c)
-    elif kind == "chart":
-        for i, h in enumerate([8, 14, 20, 28]):
-            x = cx - 16 + i * 9
-            d.rectangle([x, cy + 14 - h, x + 6, cy + 14], fill=c)
-    elif kind == "cross":
-        d.rectangle([cx - 5, cy - s, cx + 5, cy + s], fill=GRN)
-        d.rectangle([cx - s, cy - 5, cx + s, cy + 5], fill=GRN)
-    elif kind == "gavel":
-        d.rectangle([cx - 12, cy - 14, cx + 6, cy - 6], fill=c)
-        d.line([cx + 2, cy - 6, cx + 12, cy + 8], fill=c, width=5)
-        d.line([cx - 14, cy + 12, cx + 14, cy + 12], fill=c, width=3)
-    elif kind == "trophy":
-        d.polygon([(cx - 12, cy - 14), (cx + 12, cy - 14), (cx + 6, cy + 4), (cx - 6, cy + 4)], outline=c, width=3)
-        d.line([cx, cy + 4, cx, cy + 10], fill=c, width=3)
-        d.line([cx - 10, cy + 12, cx + 10, cy + 12], fill=c, width=3)
 
-cy0 = y1 + 52
-card_w = (W - 24 - 3 * 8) / 4
-card_h = 116
-for idx, (n, big, head, det, src, tag, reg, utc, kind) in enumerate(CARDS):
-    r, c = divmod(idx, 4)
-    x = 12 + c * (card_w + 8)
-    y = cy0 + r * (card_h + 8)
-    if idx == 12:  # last card spans wider
-        x = 12
-        card_w2 = card_w * 2 + 8
+def glyph(cx, cy, n, col):
+    if n in (1, 13):
+        pen.polygon([(cx, cy - 9), (cx + 10, cy + 7), (cx - 10, cy + 7)], outline=col, width=2)
+        pen.line([cx, cy + 7, cx, cy + 12], fill=col, width=2)
+    elif n in (4, 5):
+        pen.rectangle([cx - 9, cy - 8, cx + 9, cy + 10], outline=col, width=2)
+        pen.line([cx - 9, cy - 2, cx + 9, cy - 2], fill=col, width=2)
+    elif n in (3, 10):
+        pen.polygon([(cx + 2, cy - 12), (cx - 6, cy + 2), (cx, cy + 2), (cx - 2, cy + 12), (cx + 7, cy - 2), (cx + 1, cy - 2)], fill=col)
+    elif n in (6, 8):
+        pen.line([cx, cy - 11, cx, cy + 8], fill=col, width=2)
+        pen.line([cx - 9, cy - 7, cx + 9, cy - 7], fill=col, width=2)
+        pen.polygon([(cx - 9, cy - 7), (cx - 13, cy + 1), (cx - 5, cy + 1)], outline=col)
+        pen.polygon([(cx + 9, cy - 7), (cx + 5, cy + 1), (cx + 13, cy + 1)], outline=col)
+    elif n == 9:
+        pen.ellipse([cx - 10, cy - 10, cx + 10, cy + 10], outline=col, width=2)
+        for a in range(12):
+            px, py = cx + 7 * math.cos(a * 0.52), cy + 7 * math.sin(a * 0.52)
+            pen.ellipse([px - 1.5, py - 1.5, px + 1.5, py + 1.5], fill=col)
+    elif n == 11:
+        pen.rectangle([cx - 9, cy - 6, cx + 9, cy + 10], outline=col, width=2)
+        pen.line([cx - 4, cy + 2, cx - 1, cy + 6], fill=col, width=2)
+        pen.line([cx - 1, cy + 6, cx + 5, cy - 3], fill=col, width=2)
+    elif n == 12:
+        pen.ellipse([cx - 10, cy - 10, cx + 10, cy + 10], outline=col, width=2)
+        pen.polygon([(cx, cy - 5), (cx + 5, cy), (cx, cy + 5), (cx - 5, cy)], fill=col)
     else:
-        card_w2 = card_w
-    d.rounded_rectangle([x, y, x + card_w2, y + card_h], radius=8, fill=PANEL, outline=(70, 82, 115), width=1)
-    # number badge + tag
-    d.ellipse([x + 8, y + 8, x + 30, y + 30], fill=ACC)
-    d.text((x + 19, y + 11), str(n), font=f(FB, 13), fill=(10, 13, 24), anchor="ma")
-    tw = d.textlength(tag, font=f(FB, 10)) + 12
-    d.rounded_rectangle([x + card_w2 - tw - 8, y + 8, x + card_w2 - 8, y + 24], radius=4, fill=TAGC[tag])
-    d.text((x + card_w2 - tw / 2 - 8, y + 10), tag, font=f(FB, 10), fill=(10, 13, 24), anchor="ma")
-    d.text((x + 36, y + 9), fit(reg + " - " + utc, f(FR, 10), card_w2 - tw - 50), font=f(FR, 10), fill=DIM)
-    icon(kind, x + 24, y + 42, 11)
-    d.text((x + 46, y + 32), fit(big, f(FB, 15), card_w2 - 54), font=f(FB, 15), fill=INK)
-    hy = y + 54
-    for ln in wrap(head, f(FB, 11), card_w2 - 16)[:2]:
-        d.text((x + 8, hy), ln, font=f(FB, 11), fill=INK)
-        hy += 13
-    for ln in wrap(det, f(FR, 9), card_w2 - 16)[:2]:
-        d.text((x + 8, hy), ln, font=f(FR, 9), fill=DIM)
-        hy += 11
-    d.text((x + 8, y + card_h - 14), fit("Source: " + src, f(FR, 9), card_w2 - 16), font=f(FR, 9), fill=BLU)
+        pen.polygon([(cx, cy - 11), (cx + 9, cy - 5), (cx + 9, cy + 4), (cx, cy + 11), (cx - 9, cy + 4), (cx - 9, cy - 5)], outline=col, width=2)
 
-map_y = cy0 + 4 * (card_h + 8)
-MAP_H = 185
-# ---------- map + briefs side by side ----------
-d.rectangle([12, map_y, 500, map_y + MAP_H], fill=PANEL)
-d.text((20, map_y + 6), "WHERE IT HAPPENED (pins = card numbers)", font=f(FB, 12), fill=ACC)
-# simple world: continents as blobs
-blobs = [(60, 60, 150, 100), (130, 105, 175, 145), (230, 55, 300, 95), (245, 95, 295, 140),
-         (310, 50, 430, 100), (330, 105, 400, 135), (415, 120, 470, 145)]
-for (a, b, cc, dd) in blobs:
-    d.rounded_rectangle([12 + a, map_y + b - 20, 12 + cc, map_y + dd - 20], radius=14, fill=(44, 58, 86))
-pins = {1: (360, 75), 2: (285, 62), 3: (390, 88), 4: (330, 82), 5: (345, 95), 6: (425, 85),
-        7: (445, 128), 8: (250, 70), 9: (105, 72), 10: (290, 112), 11: (300, 122), 12: (155, 135), 13: (272, 66)}
+
+def draw_card(x, y, w, h, c):
+    n, reg, tag, big, head, summ, src = c
+    col = PALETTE[reg]
+    pen.rounded_rectangle([x, y, x + w, y + h], 8, fill=(255, 255, 255), outline=(200, 195, 180), width=1)
+    pen.rectangle([x, y, x + w, y + 6], fill=col)
+    pen.ellipse([x + 6, y + 10, x + 24, y + 28], fill=col)
+    put(x + 15, y + 19, str(n), font(BOLD, 11), (255, 255, 255), "mm")
+    glyph(x + 42, y + 20, n, col)
+    put(x + 58, y + 10, big, font(BOLD, 19), col)
+    tw = pen.textlength(tag, font=font(BOLD, 8)) + 10
+    pen.rounded_rectangle([x + w - tw - 6, y + 10, x + w - 6, y + 24], 6, fill=CHIP[tag])
+    put(x + w - tw / 2 - 6, y + 17, tag, font(BOLD, 8), (255, 255, 255), "mm")
+    yy = y + 34
+    for ln in wrap_lines(head, font(BOLD, 12), w - 14)[:2]:
+        put(x + 7, yy, ln, font(BOLD, 12))
+        yy += 14
+    for ln in wrap_lines(summ, font(REG, 9.5), w - 14)[:3]:
+        put(x + 7, yy, ln, font(REG, 9.5), (55, 55, 55))
+        yy += 12
+    put(x + 7, y + h - 14, f"{reg}  \u2022  {src}", font(BOLD, 8), GRAY)
+
+
+gy = 212
+draw_card(8, gy, 1008, 76, CARDS[0])
+cw, ch, gap = 330, 96, 6
+for i, c in enumerate(CARDS[1:]):
+    r, cc = divmod(i, 3)
+    draw_card(8 + cc * (cw + gap), gy + 84 + r * (ch + gap), cw, ch, c)
+
+# map
+my = gy + 84 + 4 * (ch + gap) + 2
+mh = 92
+pen.rectangle([8, my, 1016, my + mh], fill=(235, 240, 245), outline=(200, 195, 180))
+put(16, my + 6, "WHERE SATURDAY HAPPENED \u2014 pins match card numbers", font(BOLD, 12))
+mx0, my0 = 16, my + 24
+blobs = [(30, 8, 150, 34), (70, 40, 120, 64), (200, 6, 330, 30), (230, 34, 300, 62),
+         (330, 6, 560, 34), (430, 38, 540, 60), (545, 46, 630, 66)]
+for (a, b, c2, e) in blobs:
+    pen.rounded_rectangle([mx0 + a, my0 + b, mx0 + c2, my0 + e], 10, fill=(195, 215, 190), outline=(150, 175, 150))
+pins = {1: (450, 22), 2: (520, 30), 3: (330, 14), 4: (560, 24), 5: (600, 54), 6: (120, 56),
+        7: (352, 26), 8: (272, 46), 9: (95, 44), 10: (385, 30), 11: (80, 18), 12: (255, 14), 13: (585, 10)}
 for n, (px, py) in pins.items():
-    x, y = 12 + px, map_y + py - 20
-    d.ellipse([x - 9, y - 9, x + 9, y + 9], fill=RED, outline=INK, width=1)
-    d.text((x, y - 6), str(n), font=f(FB, 10), fill=INK, anchor="ma")
+    col = PALETTE[CARDS[n - 1][1]]
+    pen.ellipse([mx0 + px - 8, my0 + py - 8, mx0 + px + 8, my0 + py + 8], fill=col, outline=(255, 255, 255), width=1)
+    put(mx0 + px, my0 + py, str(n), font(BOLD, 8), (255, 255, 255), "mm")
+counts = {}
+for c in CARDS:
+    counts[c[1]] = counts.get(c[1], 0) + 1
+cx = 672
+put(cx, my + 24, "CARDS BY REGION", font(BOLD, 11), GRAY)
+regs = [(r, c) for r, c in PALETTE.items() if counts.get(r)]
+for i, (reg, col) in enumerate(regs):
+    cc, rr = divmod(i, 3)
+    x = cx + cc * 172
+    yy = my + 40 + rr * 20
+    pen.rounded_rectangle([x, yy, x + 164, yy + 17], 8, fill=col)
+    put(x + 8, yy + 3, f"{reg} \u00d7 {counts[reg]}", font(BOLD, 8.5), (255, 255, 255))
+put(cx, my + 40 + 3 * 20 + 2, "+ 19 briefs below, all regions", font(REG, 8.5), GRAY)
 
-BRIEFS = [
- "14 GERMANY: Bundestag passes record EUR556bn 2027 budget 317-260 (Reuters).",
- "15 ISRAEL: Netanyahu offers Eisenkot first turn as PM in rotation deal (Guardian).",
- "16 GAZA: Israeli strike kills 2 MSF guards outside clinic Fri night (BBC).",
- "17 UKRAINE: Zelensky calls Trump-Putin friendship 'strange' (BBC).",
- "18 EU: Leaders fail to agree 2028-34 budget; Ukraine loan in limbo (PBS).",
- "19 UK: Household energy bills to rise 26% in January (Al Jazeera).",
- "20 NORWAY: Norse Atlantic files for bankruptcy on fuel costs (CNBC).",
- "21 CHINA: Shanghai Composite jumps 3.73%; Hang Seng +2.1% (SCMP).",
- "22 OIL: Brent near $91/bbl as Houthi attacks tighten supply (CNBC).",
- "23 UK: DWP confirms cyber-attack; pension services offline (Guardian).",
- "24 UK: Net migration falls 60% to 77,000, lowest in ~30y (ONS).",
- "25 FRANCE: S&P cuts outlook to negative, keeps A+ rating (France 24).",
- "26 UN: Hunger to deepen in 16 countries in 6 months (FAO/WFP).",
- "27 HONDURAS: Bus plunges into ravine - 9 dead, 28 hurt (Reuters).",
- "28 FOOTBALL: Palmeiras beat Estudiantes 1-0, 4th Libertadores (Reuters).",
- "29 FOOTBALL: Alaves stun Real Madrid 2-1; Bellingham sent off (Reuters).",
- "30 FOOTBALL: Brentford rout Man Utd 4-0 at Old Trafford (Reuters).",
- "31 FRANCE: 44,500 march nationwide; 70,000 police deployed (Reuters).",
- "32 ALBANIA: Student protest in Tirana turns violent, 30 hurt (Reuters).",
+# briefs
+ay = my + mh + 8
+put(10, ay, "ALSO ON SATURDAY \u2014 19 MORE VERIFIED BRIEFS", font(BOLD, 13))
+pen.line([10, ay + 18, 1014, ay + 18], fill=INK, width=2)
+briefs = [
+    "Peru Mi-17 crash in VRAEM kills 8; pilot sole survivor (BBC/Reuters)",
+    "Somali pirates seize UAE-owned Marsa Virgo, 19 crew in citadel (AP/AFP)",
+    "S&P keeps France A+ but cuts outlook to negative (S&P)",
+    "France Q3 recession deeper than first estimate (INSEE)",
+    "Pentagon denies Cloud One Air Force cloud hack reports (Reuters)",
+    "Israeli strike on MSF clinic in Gaza kills 2 guards (MSF/WHO)",
+    "Saudi intercepts Houthi missile to Riyadh; strike kills 11 in Yemen",
+    "Taiwan votes on nuclear-free homeland referendum same day (Reuters)",
+    "Canary migrant boat: 8 dead, 6 evacuated by helicopter (rescue svc)",
+    "Guinea-Bissau junta extends transition; vote set 26 Nov 2028",
+    "Mali: JNIM jihadists blockade Tonka since Friday (France 24)",
+    "Drone enters Latvian airspace; NATO jets scramble (Hindu)",
+    "Putin presents new nuclear submarine (Hindu)",
+    "Brands shift ~$254m orders from Bangladesh to India (Reuters)",
+    "OpenAI countersues Apple over trade secrets (press)",
+    "Nvidia Blackwell chips found on China-linked site; stock -2.6%",
+    "Uganda starts Africa first mRNA Ebola trial in children (press)",
+    "Qatar GP: Russell beats Antonelli to pole for Mercedes (BBC)",
+    "UK DWP confirms cyber attack took pension systems offline (Reuters)",
 ]
-d.rectangle([508, map_y, W - 12, map_y + MAP_H], fill=PANEL)
-d.text((516, map_y + 6), "ALSO ON SATURDAY 28 NOV (briefs 14-32)", font=f(FB, 12), fill=ACC)
-by = map_y + 24
-for b in BRIEFS:
-    d.text((516, by), fit(b, f(FRO, 8), W - 12 - 516 - 6), font=f(FRO, 8), fill=INK)
-    by += 8.4
+colw = 500
+for i, s in enumerate(briefs):
+    cc, rr = divmod(i, 10)
+    x = 10 + cc * (colw + 8)
+    yy = ay + 22 + rr * 12
+    put(x, yy, f"{14 + i}.", font(BOLD, 8.5), (176, 32, 32))
+    put(x + 26, yy, s, font(REG, 8.5))
 
-# ---------- footer: date check ----------
-fy = map_y + MAP_H + 8
-d.rectangle([12, fy, W - 12, H - 10], fill=(10, 13, 24), outline=ACC, width=1)
-d.text((20, fy + 6), "DATE CHECK - deliberately EXCLUDED (not 28 Nov news):", font=f(FB, 12), fill=ACC)
-excl = [
- "Spain election RESULT + Davis Cup FINAL = Sunday 29 Nov - only the eve/polls + semis are above.",
- "Niger attack (13 soldiers) = 26 Nov - reported earlier, left out.  Myanmar school strike = Thu 26 Nov.",
- "Egypt tanker fire (31 dead) = 25 Nov.  Argentina central-bank law = Thursday vote.  US GDP figures = Wednesday.",
- "Kenya verdict was handed down 27 Nov and reported worldwide 28 Nov - kept as 28 Nov story, flagged here.",
-]
-ey = fy + 26
-for e in excl:
-    d.text((20, ey), fit(e, f(FR, 10), W - 48), font=f(FR, 10), fill=DIM)
-    ey += 14
-d.text((20, ey + 2), "Tags: OFFICIAL = authority statement - CONFIRMED = multiple outlets - REPORTED = single-source / claim.  Sources named on every card.", font=f(FR, 9), fill=DIM)
-d.text((20, ey + 16), "Every story above happened or was first reported on Saturday 28 November 2026 (any timezone). Image: original PIL artwork.", font=f(FR, 9), fill=DIM)
+# footer
+fy = ay + 22 + 10 * 12 + 6
+pen.rectangle([0, fy, SIDE, SIDE], fill=INK)
+put(12, fy + 5, "DATE CHECK \u2014 deliberately EXCLUDED (not 28 Nov):  Myanmar school strike, 29 dead (Thu 26 Nov) \u2022 Nizhyn strike itself (27 Nov) \u2022", font(BOLD, 10), (255, 205, 80))
+put(12, fy + 19, "Mackenzie 200-year sentence (6 Nov) \u2022 ICJ Myanmar genocide ruling (week earlier) \u2022 Thanksgiving (26 Nov) \u2022 NZ election day (7 Nov)", font(REG, 10), (255, 255, 255))
+put(12, fy + 34, "TAGS: OFFICIAL = authority's own statement/ruling  \u2022  CONFIRMED = multiple outlets / primary source  \u2022  REPORTED = single-source, attributed", font(REG, 9), (200, 200, 200))
+put(12, fy + 47, "SOURCES: Reuters, AP, BBC, AFP, USGS, CENTCOM, ITLOS/UN, S&P, INSEE  \u2022  All 32 stories first reported 28 Nov 2026 (local date)", font(REG, 9), (200, 200, 200))
 
-img.save(OUT, optimize=True)
-print("saved", OUT, img.size, os.path.getsize(OUT))
+out_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "entry.png")
+canvas.save(out_path, optimize=True)
+print(out_path, canvas.size, os.path.getsize(out_path), "bytes")
